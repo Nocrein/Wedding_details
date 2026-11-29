@@ -1194,13 +1194,25 @@
 
     async function sendToSheet(payload) {
       if (!isConfigured()) throw new Error('not-configured');
-      const res = await fetch(SCRIPT_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (!data.ok) throw new Error(data.error || 'failed');
+      let res;
+      try {
+        res = await fetch(SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+      } catch (err) {
+        console.error('Network/CORS error:', err);
+        throw new Error('blocked: the script URL could not be reached. Check the deployment access is set to "Anyone" and the URL ends in /exec.');
+      }
+      let data;
+      try {
+        data = await res.json();
+      } catch (err) {
+        console.error('Non-JSON response, status', res.status);
+        throw new Error('bad-response: the URL did not return the expected data. Redeploy the script as a New version with access set to "Anyone".');
+      }
+      if (!data.ok) throw new Error('script-error: ' + (data.error || 'unknown'));
       return data;
     }
 
@@ -1238,7 +1250,7 @@
       } catch (err) {
         showBanner(err.message === 'not-configured'
           ? 'The RSVP form is not connected yet. Please contact the couple directly.'
-          : 'Sorry, we could not send your RSVP. Please check your connection and try again.', true);
+          : 'Sorry, we could not send your RSVP. Please try again. (' + err.message + ')', true);
       }
       setBusy(btn, false);
     });
@@ -1289,7 +1301,7 @@
       } catch (err) {
         alert(err.message === 'not-configured'
           ? 'The guestbook is not connected yet.'
-          : 'Sorry, your message could not be posted. Please try again.');
+          : 'Sorry, your message could not be posted. Please try again. (' + err.message + ')');
       }
       setBusy(btn, false);
     });
